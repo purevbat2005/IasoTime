@@ -1,0 +1,7 @@
+streamlit>=1.50
+supabase>=2.20
+streamlit-js-eval>=1.0.0
+folium>=0.17
+streamlit-folium>=0.24
+pandas>=2.2
+openpyxl>=3.1
