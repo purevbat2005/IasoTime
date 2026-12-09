@@ -161,6 +161,41 @@ h1, h2, h3, h4 {{ font-family: 'Unbounded', 'Manrope', sans-serif !important; le
 .it-day {{ width:46px; text-align:center; font-weight:800; color: var(--teal); line-height:1.05; }}
 .it-day small {{ display:block; font-weight:600; color:#64748b; font-size:.72rem; }}
 
+/* Readable even if the browser/OS is in dark mode: keep main-area text dark and inputs light */
+[data-testid="stMain"] {{ color: var(--ink); }}
+[data-testid="stMain"] p, [data-testid="stMain"] li, [data-testid="stMain"] label,
+[data-testid="stMain"] span, [data-testid="stMain"] small,
+[data-testid="stMain"] [data-testid="stWidgetLabel"] *, [data-testid="stMain"] [data-testid="stMarkdownContainer"] * {{
+  color: var(--ink);
+}}
+[data-testid="stMain"] [data-testid="stCaptionContainer"], [data-testid="stMain"] [data-testid="stCaptionContainer"] * {{
+  color: #64748b !important;
+}}
+[data-testid="stMain"] [data-baseweb="input"], [data-testid="stMain"] [data-baseweb="base-input"],
+[data-testid="stMain"] [data-baseweb="textarea"], [data-testid="stMain"] [data-baseweb="select"] > div {{
+  background-color: #fff !important; border-color: #cbd5e1 !important;
+}}
+[data-testid="stMain"] [data-baseweb="input"] div, [data-testid="stMain"] [data-baseweb="textarea"] div,
+[data-testid="stMain"] [data-baseweb="select"] div, [data-testid="stMain"] input, [data-testid="stMain"] textarea {{
+  background-color: #fff !important;
+}}
+[data-testid="stMain"] input, [data-testid="stMain"] textarea {{
+  color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important;
+}}
+[data-testid="stMain"] input::placeholder, [data-testid="stMain"] textarea::placeholder {{
+  color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important;
+}}
+[data-testid="stMain"] [data-baseweb="select"] * {{ color: var(--ink); }}
+[data-testid="stMain"] [data-testid="stNumberInput"] button {{ background: #f1f5f9 !important; color: var(--ink) !important; }}
+[data-testid="stMain"] .stButton button:not([data-testid="stBaseButton-primary"]),
+[data-testid="stMain"] .stDownloadButton button:not([data-testid="stBaseButton-primary"]) {{
+  background: #fff !important; border-color: #cbd5e1 !important;
+}}
+[data-testid="stMain"] [data-testid="stBaseButton-primary"] *, [data-testid="stMain"] [data-testid="stBaseButton-primaryFormSubmit"] *,
+[data-testid="stMain"] .st-key-clockout button * {{ color: #fff !important; }}
+[data-testid="stForm"] {{ background: #fff !important; }}
+[data-testid="stHeader"] * {{ color: var(--ink); }}
+
 /* Teal instead of Streamlit's default red, even without .streamlit/config.toml */
 button[data-variant="segmented_control"][data-selected="true"], [data-testid="stBaseButton-segmented_controlActive"] {{
   background: rgba(20,184,166,.14) !important; border-color: var(--teal) !important; color: var(--teal) !important;
