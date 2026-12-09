@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-from .. import db
+from .. import db, ui
 from ..auth import require_admin
 from ..config import (
     KIND_CODES,
@@ -61,11 +61,11 @@ def _gen_password(n: int = 8) -> str:
 
 def dashboard_page() -> None:
     require_admin()
-    st.subheader("📊 Өнөөдөр")
     now = now_local()
     today = now.date()
     branches = db.list_branches()
     bname = {b["id"]: b["name"] for b in branches}
+    ui.hero("HR · Хянах самбар", "Өнөөдрийн ирц", f"{len(branches)} салбар", height=165)
     branch_id = _branch_filter(branches, "dash_branch")
 
     emps = [e for e in db.list_employees() if not branch_id or e.get("branch_id") == branch_id]
@@ -89,12 +89,13 @@ def dashboard_page() -> None:
     working = [r for r in rows if r["inside"]]
     scheduled = [r for r in rows if r["shift"] and r["shift"]["kind"] == "work"]
 
-    c = st.columns(4)
-    c[0].metric("Ажиллаж байгаа", len(working), help="Одоо ирсэн бүртгэлтэй, явсан бүртгэлгүй")
-    c[1].metric("Хоцорсон", len(late))
-    c[2].metric("Ирээгүй", len(absent))
-    c[3].metric("Хүлээгдэж буй хүсэлт", len(pending))
-    st.caption(f"Өнөөдөр хуваарьт {len(scheduled)} ажилтан · {now.strftime('%H:%M')}")
+    ui.stat_cards([
+        {"icon": "🟢", "label": "Ажиллаж байгаа", "value": len(working), "color": "#10b981"},
+        {"icon": "⏰", "label": "Хоцорсон", "value": len(late), "color": "#f59e0b"},
+        {"icon": "🚫", "label": "Ирээгүй", "value": len(absent), "color": "#e11d48"},
+        {"icon": "📨", "label": "Хүлээгдэж буй хүсэлт", "value": len(pending), "color": "#0284c7"},
+    ])
+    st.caption(f"Өнөөдөр хуваарьт {len(scheduled)} ажилтан")
 
     def table(rs: list[dict]) -> pd.DataFrame:
         return pd.DataFrame([{
@@ -107,9 +108,9 @@ def dashboard_page() -> None:
             "Утас": r["emp"].get("phone") or "",
         } for r in rs])
 
-    st.markdown("#### ⏰ Хоцорсон")
+    ui.section("⏰ Хоцорсон")
     st.dataframe(table(late), hide_index=True, width="stretch") if late else st.caption("Хоцорсон хүн алга 🎉")
-    st.markdown("#### 🚫 Ирээгүй (хуваарьтай)")
+    ui.section("🚫 Ирээгүй (хуваарьтай)")
     st.dataframe(table(absent), hide_index=True, width="stretch") if absent else st.caption("Бүгд ирсэн.")
 
     with st.expander("Бүх ажилтны өнөөдрийн төлөв"):
@@ -127,7 +128,7 @@ def dashboard_page() -> None:
 
 def requests_page() -> None:
     me = require_admin()
-    st.subheader("✅ Хүсэлт батлах")
+    ui.page_title("✅", "Хүсэлт батлах")
     emps = {e["id"]: e for e in db.list_employees(active_only=False)}
     status = st.segmented_control("Төлөв", list(REQUEST_STATUS), default="pending",
                                   format_func=REQUEST_STATUS.get, key="req_status") or "pending"
@@ -151,11 +152,13 @@ def requests_page() -> None:
                 if a.button("✅ Зөвшөөрөх", key=f"ok_{r['id']}", type="primary", width="stretch"):
                     try:
                         db.review_request(r, True, me["id"], note)
+                        ui.celebrate("Зөвшөөрлөө ✅")
                         st.rerun()
                     except ValueError as ex:
                         st.error(str(ex))
                 if b.button("❌ Татгалзах", key=f"no_{r['id']}", width="stretch"):
                     db.review_request(r, False, me["id"], note)
+                    ui.celebrate("Татгалзлаа")
                     st.rerun()
             else:
                 rev = emps.get(r.get("reviewed_by") or "", {})
@@ -171,7 +174,7 @@ CELL_PATTERN = r"^$|^\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?$|^(" + "|".join(KIND_CODE
 
 def schedule_page() -> None:
     require_admin()
-    st.subheader("📅 Сарын хуваарь")
+    ui.page_title("🗓️", "Сарын хуваарь")
     year, month = _month_picker("sched")
     branches = db.list_branches()
     branch_id = _branch_filter(branches, "sched_branch")
@@ -314,7 +317,7 @@ def _employee_form(emp: dict | None, branches: list[dict], key: str) -> dict | N
 
 def employees_page() -> None:
     me = require_admin()
-    st.subheader("👥 Ажилтнууд (Palomo profiles)")
+    ui.page_title("👥", "Ажилтнууд", "Palomo profiles")
     branches = db.list_branches()
     bname = {b["id"]: b["name"] for b in branches}
     show_inactive = st.toggle("Идэвхгүйг харуулах")
@@ -386,7 +389,7 @@ def branches_page() -> None:
     import folium
     from streamlit_folium import st_folium
 
-    st.subheader("📍 Салбарууд")
+    ui.page_title("📍", "Салбарууд")
     st.caption("Газрын зураг дээр дарж салбарын байршлыг сонгоод доорх маягтыг бөглөнө. "
                "Тойрог нь ирц бүртгэх зөвшөөрөгдсөн бүс.")
     branches = db.list_branches(active_only=False)
@@ -452,7 +455,7 @@ def _to_excel(sheets: dict[str, pd.DataFrame]) -> bytes:
 
 def reports_page() -> None:
     require_admin()
-    st.subheader("📑 Тайлан ба Excel")
+    ui.page_title("📑", "Тайлан ба Excel")
     year, month = _month_picker("rep")
     branches = db.list_branches(active_only=False)
     branch_id = _branch_filter([b for b in branches if b["active"]], "rep_branch")
@@ -464,7 +467,7 @@ def reports_page() -> None:
     reqs = db.list_requests(start=days[0], end=days[-1])
     detail, summary = build_monthly_report(emps, branches, shifts, entries, breaks, reqs, year, month)
 
-    st.markdown("**Нэгтгэл**")
+    ui.section("Нэгтгэл")
     st.dataframe(summary, hide_index=True, width="stretch")
     with st.expander("Өдөр тутмын дэлгэрэнгүй"):
         st.dataframe(detail, hide_index=True, width="stretch")
@@ -487,8 +490,7 @@ def reports_page() -> None:
     st.download_button("⬇️ Excel татах", xls, file_name=f"IasoTime_{year}-{month:02d}.xlsx",
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
 
-    st.divider()
-    st.markdown("**✏️ Цагийн бүртгэл засах**")
+    ui.section("✏️ Цагийн бүртгэл засах")
     st.caption("Алдаатай ирсэн/явсан цагийг гараар засна. Цагийг `ЖЖЖЖ-СС-ӨӨ ЦЦ:ММ` хэлбэрээр.")
     emp_id = st.selectbox("Ажилтан", [None] + [e["id"] for e in emps],
                           format_func=lambda i: "— сонгох —" if i is None else emp_by[i]["full_name"], key="fix_emp")

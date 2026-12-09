@@ -6,27 +6,17 @@ from __future__ import annotations
 
 import streamlit as st
 
-from iasotime import auth, db
+from iasotime import auth, db, ui
 from iasotime.config import APP_NAME, ROLE_LABELS
 from iasotime.views import admin, employee
 
 st.set_page_config(page_title=APP_NAME, page_icon="⏱️", layout="centered", initial_sidebar_state="auto")
 
-st.markdown(
-    """
-    <style>
-      /* bigger tap targets on phones */
-      .stButton button, .stFormSubmitButton button, .stDownloadButton button { min-height: 3rem; font-size: 1.05rem; }
-      [data-testid="stMetricValue"] { font-size: 1.3rem; }
-      #MainMenu, footer { visibility: hidden; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+ui.inject_css()
 
 
 def setup_missing() -> None:
-    st.title(f"⏱️ {APP_NAME}")
+    ui.page_title("⏱️", APP_NAME)
     st.error("Supabase тохиргоо алга байна.")
     st.markdown(
         "Streamlit Cloud → App → **Settings → Secrets** хэсэгт дараахыг нэмнэ үү:\n\n"
@@ -73,13 +63,18 @@ def main() -> None:
         pages = emp_pages
 
     with st.sidebar:
-        st.markdown(f"**⏱️ {APP_NAME}**")
-        st.caption(f"{user['full_name']} · {ROLE_LABELS[user['role']]}")
+        st.markdown(
+            f"<div style='font-family:Unbounded,sans-serif;font-size:1.3rem;font-weight:700'>⏱️ {APP_NAME}</div>"
+            f"<div style='opacity:.8;margin:2px 0 10px'>{user['full_name']} · {ROLE_LABELS[user['role']]}</div>",
+            unsafe_allow_html=True,
+        )
         if st.button("Гарах", width="stretch"):
             auth.logout()
             st.rerun()
 
-    st.navigation(pages).run()
+    nav = st.navigation(pages)
+    ui.run_celebration()
+    nav.run()
 
 
 main()

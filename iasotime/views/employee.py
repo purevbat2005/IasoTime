@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 import streamlit as st
 
-from .. import db
+from .. import db, ui
 from ..auth import current_user, refresh_user
 from ..config import REQUEST_STATUS, REQUEST_TYPES, SHIFT_KINDS, WEEKDAYS_MN
 from ..logic import (
@@ -58,36 +58,38 @@ def clock_page() -> None:
     me = current_user()
     now = now_local()
     today = now.date()
-    st.subheader(f"Сайн байна уу, {me['full_name']} 👋")
-    st.caption(f"{today.isoformat()} ({WEEKDAYS_MN[today.weekday()]}) · {now.strftime('%H:%M')}")
 
     shifts = db.list_shifts(today, today + timedelta(days=6), me["id"])
     today_shift = next((s for s in shifts if s["work_date"] == today.isoformat()), None)
     entries = db.list_entries(today, today, me["id"])
     status = attendance_status(today_shift, entries, now)
-
-    c1, c2 = st.columns(2)
-    if today_shift:
-        label = SHIFT_KINDS[today_shift["kind"]]
-        if today_shift["kind"] == "work":
-            label += f" · {format_cell(today_shift)}"
-        c1.metric("Өнөөдрийн хуваарь", label)
-    else:
-        c1.metric("Өнөөдрийн хуваарь", "Хуваарьгүй")
-    c2.metric("Төлөв", STATUS_LABELS[status["status"]],
-              delta=f"{status['late_min']} мин хоцорсон" if status["status"] == "late" else None,
-              delta_color="inverse")
-
     open_e = db.open_entry(me["id"])
+
+    if today_shift:
+        shift_txt = format_cell(today_shift) if today_shift["kind"] == "work" else SHIFT_KINDS[today_shift["kind"]]
+    else:
+        shift_txt = "Хуваарьгүй"
+    status_txt = STATUS_LABELS[status["status"]]
+    if status["status"] == "late":
+        status_txt = f"Хоцорсон {status['late_min']}м"
+    if status["status"] == "upcoming":
+        status_txt = "Ирээгүй"
+    color = {"on_time": "#6ee7b7", "late": "#fcd34d", "absent": "#fda4af", "upcoming": "#7dd3fc"}.get(
+        status["status"], "#e2e8f0")
+    chips = [(f"🗓 {shift_txt}", "#a7f3d0"), (status_txt, color)]
+    if open_e:
+        chips.append((f"Ажил дээр {fmt_time(parse_ts(open_e['clock_in']))}", "#6ee7b7"))
+    greet = "Өглөөний мэнд" if now.hour < 12 else ("Өдрийн мэнд" if now.hour < 18 else "Оройн мэнд")
+    ui.hero(greet, f"{me['full_name']} 👋", me.get("position") or "", chips, height=215)
+
     branches = db.list_branches()
     if not branches:
         st.warning("Салбарын байршил бүртгэгдээгүй байна. HR-т хандана уу.")
         return
 
-    st.divider()
     loc = _get_location()
-    cols = st.columns([3, 1])
-    cols[1].button("🔄 Байршил", on_click=_refresh_location, width="stretch")
+    cols = st.container(key="georow").columns([5, 1], vertical_alignment="center")
+    cols[1].button("🔄", on_click=_refresh_location, width="stretch", help="Байршил шинэчлэх")
     if loc is None:
         cols[0].info("📍 Байршил тодорхойлж байна… Утас байршил асуувал **Allow / Зөвшөөрөх** дарна уу.")
         return
@@ -111,53 +113,63 @@ def clock_page() -> None:
         cin = parse_ts(open_e["clock_in"])
         brks = db.list_breaks([open_e["id"]])
         on_break = next((x for x in brks if not x.get("break_end")), None)
-        st.write(f"🟢 Ирсэн: **{fmt_time(cin)}** · Ажилласан: **{fmt_minutes(worked_minutes(open_e, brks, until=now))}**")
-        a, bcol = st.columns(2)
-        if on_break:
-            if a.button("☕ Завсарлага дуусгах", width="stretch"):
-                db.end_break(on_break["id"])
-                st.rerun()
-        else:
-            if a.button("☕ Завсарлага эхлэх", width="stretch"):
-                db.start_break(open_e["id"], me["id"])
-                st.rerun()
-        if bcol.button("🚪 Явлаа", type="primary", width="stretch", disabled=not check["ok"]):
+        worked = worked_minutes(open_e, brks, until=now)
+        st.markdown(
+            f"<div class='it-shift'><div class='it-day'>⏳</div><div><b>Ирсэн {fmt_time(cin)}</b>"
+            f"<div style='color:#64748b'>Ажилласан {fmt_minutes(worked)}"
+            f"{' · ☕ завсарлагатай' if on_break else ''}</div></div></div>",
+            unsafe_allow_html=True,
+        )
+        if st.button("🚪 Явлаа", type="primary", width="stretch", disabled=not check["ok"], key="clockout"):
             db.clock_out(open_e["id"], loc["lat"], loc["lng"], check["distance_m"])
-            st.success("Явсан цаг бүртгэгдлээ. Баярлалаа!")
+            ui.celebrate("out")
             _refresh_location()
+            st.rerun()
+        if on_break:
+            if st.button("☕ Завсарлага дуусгах", width="stretch", key="break_end"):
+                db.end_break(on_break["id"])
+                ui.celebrate("Завсарлага дууслаа 💪")
+                st.rerun()
+        elif st.button("☕ Завсарлага эхлэх", width="stretch", key="break_start"):
+            db.start_break(open_e["id"], me["id"])
+            ui.celebrate("Сайхан амраарай ☕")
             st.rerun()
         if cin and cin.date() < today:
             st.warning(f"{cin.date()}-ны явсан цаг бүртгэгдээгүй байна. Хүсэлтийн хэсгээс засуулна уу.")
     else:
-        if st.button("✅ Ирлээ", type="primary", width="stretch", disabled=not check["ok"]):
+        if st.button("✅ Ирлээ", type="primary", width="stretch", disabled=not check["ok"], key="clockin"):
             db.clock_in(me["id"], b["id"], loc["lat"], loc["lng"], check["distance_m"])
-            st.success("Ирсэн цаг бүртгэгдлээ!")
+            ui.celebrate("in")
             _refresh_location()
             st.rerun()
     if not check["ok"]:
         st.caption("Бүсээс гадуур бол бүртгэх боломжгүй. Мартсан бол **Хүсэлт** хэсгээс илгээнэ үү.")
 
     if entries:
-        st.divider()
-        st.markdown("**Өнөөдрийн бүртгэл**")
-        st.dataframe(pd.DataFrame([{"Ирсэн": fmt_time(parse_ts(e["clock_in"])),
-                                    "Явсан": fmt_time(parse_ts(e.get("clock_out")))} for e in entries]),
-                     hide_index=True, width="stretch")
+        ui.section("Өнөөдрийн бүртгэл")
+        for e in entries:
+            st.markdown(
+                f"<div class='it-shift'><div class='it-day'>🕘</div><div><b>{fmt_time(parse_ts(e['clock_in']))}"
+                f" → {fmt_time(parse_ts(e.get('clock_out')))}</b></div></div>",
+                unsafe_allow_html=True,
+            )
 
     upcoming = [s for s in shifts if s["work_date"] > today.isoformat()]
     if upcoming:
-        st.divider()
-        st.markdown("**🔔 Ойрын хуваарь**")
-        for s in upcoming:
+        ui.section("🔔 Ойрын хуваарь")
+        rows = []
+        for i, s in enumerate(upcoming):
             d = datetime.fromisoformat(s["work_date"]).date()
             txt = SHIFT_KINDS[s["kind"]] + (f" · {format_cell(s)}" if s["kind"] == "work" else "")
-            st.write(f"{d.isoformat()} ({WEEKDAYS_MN[d.weekday()]}) — {txt}")
+            rows.append(f"<div class='it-shift' style='animation-delay:{i * 0.06:.2f}s'>"
+                        f"<div class='it-day'>{d.day}<small>{WEEKDAYS_MN[d.weekday()]}</small></div>"
+                        f"<div><b>{txt}</b></div></div>")
+        st.markdown("".join(rows), unsafe_allow_html=True)
 
 
 def requests_page() -> None:
     me = current_user()
-    st.subheader("📝 Хүсэлт")
-    st.caption("Ирсэн/явсан цагаа бүртгүүлэхээ мартсан, илүү цаг, завсарлагын хүсэлтээ HR-т илгээнэ.")
+    ui.page_title("📝", "Хүсэлт", "Мартсан ирц, илүү цаг, завсарлагын хүсэлтээ HR-т илгээнэ.")
 
     with st.form("new_req", clear_on_submit=True):
         rtype = st.selectbox("Төрөл", list(REQUEST_TYPES), format_func=REQUEST_TYPES.get)
@@ -188,9 +200,9 @@ def requests_page() -> None:
                 "requested_end": at_local(day, t2) if t2 else None,
                 "reason": reason.strip(),
             })
-            st.success("Хүсэлт илгээгдлээ.")
+            st.toast("Хүсэлт илгээгдлээ! HR шалгах болно.", icon="📨")
 
-    st.markdown("**Миний хүсэлтүүд**")
+    ui.section("Миний хүсэлтүүд")
     reqs = db.list_requests(employee_id=me["id"])[:50]
     if not reqs:
         st.caption("Хүсэлт алга.")
@@ -208,7 +220,7 @@ def requests_page() -> None:
 
 def schedule_page() -> None:
     me = current_user()
-    st.subheader("📅 Миний хуваарь")
+    ui.page_title("📅", "Миний хуваарь")
     today = today_local()
     month = st.date_input("Сар", value=today.replace(day=1), format="YYYY-MM-DD").replace(day=1)
     nxt = (month + timedelta(days=32)).replace(day=1)
@@ -236,11 +248,10 @@ def schedule_page() -> None:
 def profile_page() -> None:
     refresh_user()
     me = current_user()
-    st.subheader("👤 Миний мэдээлэл")
+    ui.page_title("👤", "Миний мэдээлэл")
     st.write(f"**{me.get('last_name') or ''} {me['full_name']}** · {me.get('position') or ''}")
     st.caption(f"Нэвтрэх нэр: {me['login']}")
-    st.divider()
-    st.markdown("**Нууц үг солих**")
+    ui.section("Нууц үг солих")
     with st.form("pw", clear_on_submit=True):
         old = st.text_input("Одоогийн нууц үг", type="password")
         new = st.text_input("Шинэ нууц үг (8+ тэмдэгт)", type="password")

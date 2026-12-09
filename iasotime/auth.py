@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from . import db
+from . import db, ui
 from .config import APP_NAME, COMPANY
 
 
@@ -40,8 +40,7 @@ def require_admin() -> dict:
 
 
 def _header() -> None:
-    st.markdown(f"<h1 style='margin-bottom:0'>⏱️ {APP_NAME}</h1>", unsafe_allow_html=True)
-    st.caption(COMPANY)
+    ui.hero(COMPANY, f"⏱️ {APP_NAME}", "Ажлын цагийн бүртгэл · Iaso-Tech", height=200)
 
 
 def login_page() -> None:
