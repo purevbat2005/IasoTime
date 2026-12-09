@@ -90,10 +90,10 @@ def dashboard_page() -> None:
     scheduled = [r for r in rows if r["shift"] and r["shift"]["kind"] == "work"]
 
     ui.stat_cards([
-        {"icon": "🟢", "label": "Ажиллаж байгаа", "value": len(working), "color": "#10b981"},
-        {"icon": "⏰", "label": "Хоцорсон", "value": len(late), "color": "#f59e0b"},
-        {"icon": "🚫", "label": "Ирээгүй", "value": len(absent), "color": "#e11d48"},
-        {"icon": "📨", "label": "Хүлээгдэж буй хүсэлт", "value": len(pending), "color": "#0284c7"},
+        {"icon": "activity", "label": "Ажиллаж байгаа", "value": len(working), "color": "#10b981"},
+        {"icon": "alarm", "label": "Хоцорсон", "value": len(late), "color": "#f59e0b"},
+        {"icon": "user-x", "label": "Ирээгүй", "value": len(absent), "color": "#e11d48"},
+        {"icon": "inbox", "label": "Хүлээгдэж буй хүсэлт", "value": len(pending), "color": "#0284c7"},
     ])
     st.caption(f"Өнөөдөр хуваарьт {len(scheduled)} ажилтан")
 
@@ -108,9 +108,9 @@ def dashboard_page() -> None:
             "Утас": r["emp"].get("phone") or "",
         } for r in rs])
 
-    ui.section("⏰ Хоцорсон")
-    st.dataframe(table(late), hide_index=True, width="stretch") if late else st.caption("Хоцорсон хүн алга 🎉")
-    ui.section("🚫 Ирээгүй (хуваарьтай)")
+    ui.section("Хоцорсон", "alarm")
+    st.dataframe(table(late), hide_index=True, width="stretch") if late else st.caption("Хоцорсон хүн алга.")
+    ui.section("Ирээгүй (хуваарьтай)", "user-x")
     st.dataframe(table(absent), hide_index=True, width="stretch") if absent else st.caption("Бүгд ирсэн.")
 
     with st.expander("Бүх ажилтны өнөөдрийн төлөв"):
@@ -119,7 +119,7 @@ def dashboard_page() -> None:
             "Хуваарь": (SHIFT_KINDS[r["shift"]["kind"]] + " " + format_cell(r["shift"])) if r["shift"] else "",
             "Төлөв": STATUS_LABELS[r["status"]["status"]],
             "Ирсэн": fmt_time(r["status"]["first_in"]) if r["status"]["first_in"] else "",
-            "Одоо ажил дээр": "✅" if r["inside"] else "",
+            "Одоо ажил дээр": bool(r["inside"]),
         } for r in rows]), hide_index=True, width="stretch")
 
 
@@ -128,7 +128,7 @@ def dashboard_page() -> None:
 
 def requests_page() -> None:
     me = require_admin()
-    ui.page_title("✅", "Хүсэлт батлах")
+    ui.page_title("check", "Хүсэлт батлах")
     emps = {e["id"]: e for e in db.list_employees(active_only=False)}
     status = st.segmented_control("Төлөв", list(REQUEST_STATUS), default="pending",
                                   format_func=REQUEST_STATUS.get, key="req_status") or "pending"
@@ -143,22 +143,22 @@ def requests_page() -> None:
         with st.container(border=True):
             st.markdown(f"**{emp.get('full_name', '?')}** · {REQUEST_TYPES[r['type']]} · {r['work_date']}")
             times = " – ".join(x for x in [fmt_time(s) if s else "", fmt_time(e) if e else ""] if x)
-            st.write(f"🕒 {times or '—'}")
+            st.write(f":material/schedule: {times or '—'}")
             if r.get("reason"):
                 st.caption(f"Шалтгаан: {r['reason']}")
             if status == "pending":
                 note = st.text_input("Тайлбар (заавал биш)", key=f"note_{r['id']}")
                 a, b = st.columns(2)
-                if a.button("✅ Зөвшөөрөх", key=f"ok_{r['id']}", type="primary", width="stretch"):
+                if a.button("Зөвшөөрөх", icon=":material/check:", key=f"ok_{r['id']}", type="primary", width="stretch"):
                     try:
                         db.review_request(r, True, me["id"], note)
-                        ui.celebrate("Зөвшөөрлөө ✅")
+                        ui.celebrate(("Зөвшөөрлөө", ":material/task_alt:"))
                         st.rerun()
                     except ValueError as ex:
                         st.error(str(ex))
-                if b.button("❌ Татгалзах", key=f"no_{r['id']}", width="stretch"):
+                if b.button("Татгалзах", icon=":material/close:", key=f"no_{r['id']}", width="stretch"):
                     db.review_request(r, False, me["id"], note)
-                    ui.celebrate("Татгалзлаа")
+                    ui.celebrate(("Татгалзлаа", ":material/block:"))
                     st.rerun()
             else:
                 rev = emps.get(r.get("reviewed_by") or "", {})
@@ -174,7 +174,7 @@ CELL_PATTERN = r"^$|^\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?$|^(" + "|".join(KIND_CODE
 
 def schedule_page() -> None:
     require_admin()
-    ui.page_title("🗓️", "Сарын хуваарь")
+    ui.page_title("calendar", "Сарын хуваарь")
     year, month = _month_picker("sched")
     branches = db.list_branches()
     branch_id = _branch_filter(branches, "sched_branch")
@@ -189,7 +189,7 @@ def schedule_page() -> None:
     legend = " · ".join(f"**{c}** {SHIFT_KINDS[k]}" for k, c in KIND_CODES.items())
     st.caption(f"Ажлын цагийг `09-21`, `08-17`, `9:30-18` гэж бичнэ. {legend}. Хоосон = хуваарьгүй.")
 
-    with st.expander("⚡ Бөөнөөр бөглөх"):
+    with st.expander("Бөөнөөр бөглөх", icon=":material/bolt:"):
         with st.form("bulk"):
             who = st.multiselect("Ажилтнууд", [e["id"] for e in emps],
                                  format_func=lambda i: next(e["full_name"] for e in emps if e["id"] == i))
@@ -199,7 +199,7 @@ def schedule_page() -> None:
             wd = st.multiselect("Гарагууд", list(range(7)), default=list(range(7)),
                                 format_func=lambda i: WEEKDAYS_MN[i])
             code = st.selectbox("Хуваарь", list(SHIFT_TEMPLATES) + list(KIND_CODES.values()) + ["(арилгах)"])
-            go = st.form_submit_button("Бөглөх", type="primary")
+            go = st.form_submit_button("Бөглөх", type="primary", icon=":material/format_paint:")
         if go:
             if not who:
                 st.error("Ажилтан сонгоно уу.")
@@ -234,7 +234,7 @@ def schedule_page() -> None:
     counts = {col: int((edited[col].astype(str).str.contains("-")).sum()) for col in col_names.values()}
     st.caption("Өдөр бүр ажиллах хүний тоо: " + ", ".join(f"{k.split()[0]}:{v}" for k, v in counts.items()))
 
-    if st.button("💾 Хадгалах", type="primary"):
+    if st.button("Хадгалах", icon=":material/save:", type="primary"):
         ups, errors, changed = [], [], 0
         emp_by = {e["id"]: e for e in emps}
         for emp_id, row in edited.iterrows():
@@ -300,7 +300,7 @@ def _employee_form(emp: dict | None, branches: list[dict], key: str) -> dict | N
             extra["password"] = c7.text_input("Анхны нууц үг", value=st.session_state.setdefault(f"{key}_pw", _gen_password()))
         else:
             extra["active"] = st.checkbox("Идэвхтэй", value=e.get("active", True))
-        ok = st.form_submit_button("Хадгалах", type="primary")
+        ok = st.form_submit_button("Хадгалах", type="primary", icon=":material/save:")
     if not ok:
         return None
     if not name.strip():
@@ -317,20 +317,20 @@ def _employee_form(emp: dict | None, branches: list[dict], key: str) -> dict | N
 
 def employees_page() -> None:
     me = require_admin()
-    ui.page_title("👥", "Ажилтнууд", "Palomo profiles")
+    ui.page_title("users", "Ажилтнууд", "Palomo profiles")
     branches = db.list_branches()
     bname = {b["id"]: b["name"] for b in branches}
     show_inactive = st.toggle("Идэвхгүйг харуулах")
     emps = db.list_employees(active_only=not show_inactive)
 
-    tab_list, tab_add, tab_edit = st.tabs(["Жагсаалт", "➕ Нэмэх", "✏️ Засах"])
+    tab_list, tab_add, tab_edit = st.tabs([":material/list: Жагсаалт", ":material/person_add: Нэмэх", ":material/edit: Засах"])
     with tab_list:
         q = st.text_input("Хайх", placeholder="Нэр, утас, регистр…")
         rows = [{
             "Овог": e.get("last_name") or "", "Нэр": e["full_name"], "Регистр": e.get("register_no") or "",
             "Утас": e.get("phone") or "", "Албан тушаал": e.get("position") or "",
             "Салбар": bname.get(e.get("branch_id"), ""), "Эрх": ROLE_LABELS[e["role"]],
-            "Нэвтрэх": e["login"], "Идэвхтэй": "✅" if e["active"] else "—",
+            "Нэвтрэх": e["login"], "Идэвхтэй": bool(e["active"]),
         } for e in emps]
         df = pd.DataFrame(rows)
         if q and not df.empty:
@@ -351,7 +351,7 @@ def employees_page() -> None:
                 try:
                     db.create_employee(data, login, pw)
                     st.session_state.pop("add_emp_pw", None)
-                    st.success(f"✅ {data['full_name']} нэмэгдлээ. Нэвтрэх нэр: **{db.normalize_login(login)}**, "
+                    st.success(f"{data['full_name']} нэмэгдлээ. Нэвтрэх нэр: **{db.normalize_login(login)}**, "
                                f"нууц үг: **{pw}** — ажилтанд дамжуулаарай.")
                 except Exception as ex:  # noqa: BLE001
                     st.error(f"Нэмж чадсангүй: {ex}")
@@ -371,9 +371,9 @@ def employees_page() -> None:
                 db.update_employee(emp_id, data)
                 st.success("Хадгалагдлаа.")
                 st.rerun()
-        with st.expander("🔑 Нууц үг шинэчлэх"):
+        with st.expander("Нууц үг шинэчлэх", icon=":material/key:"):
             new_pw = st.text_input("Шинэ нууц үг", value=_gen_password(), key=f"rpw_{emp_id}")
-            if st.button("Шинэчлэх", key=f"rbtn_{emp_id}"):
+            if st.button("Шинэчлэх", icon=":material/key:", key=f"rbtn_{emp_id}"):
                 if len(new_pw) < 6 or not emp.get("auth_user_id"):
                     st.error("6+ тэмдэгт оруулна уу.")
                 else:
@@ -389,7 +389,7 @@ def branches_page() -> None:
     import folium
     from streamlit_folium import st_folium
 
-    ui.page_title("📍", "Салбарууд")
+    ui.page_title("pin", "Салбарууд")
     st.caption("Газрын зураг дээр дарж салбарын байршлыг сонгоод доорх маягтыг бөглөнө. "
                "Тойрог нь ирц бүртгэх зөвшөөрөгдсөн бүс.")
     branches = db.list_branches(active_only=False)
@@ -413,7 +413,7 @@ def branches_page() -> None:
 
     mode_opts = [None] + [b["id"] for b in branches]
     names = {b["id"]: b["name"] + ("" if b["active"] else " (идэвхгүй)") for b in branches}
-    edit_id = st.selectbox("Үйлдэл", mode_opts, format_func=lambda i: "➕ Шинэ салбар" if i is None else f"✏️ {names[i]}")
+    edit_id = st.selectbox("Үйлдэл", mode_opts, format_func=lambda i: "+ Шинэ салбар" if i is None else f"Засах: {names[i]}")
     b = next((x for x in branches if x["id"] == edit_id), {})
     lat0 = pick[0] if pick else b.get("lat", UB_CENTER[0])
     lng0 = pick[1] if pick else b.get("lng", UB_CENTER[1])
@@ -425,7 +425,7 @@ def branches_page() -> None:
         lng = c2.number_input("Уртраг (lng)", value=float(lng0), format="%.6f")
         radius = c3.number_input("Радиус (м)", min_value=10, max_value=5000, value=int(b.get("radius_m", 100)), step=10)
         active = st.checkbox("Идэвхтэй", value=b.get("active", True))
-        ok = st.form_submit_button("Хадгалах", type="primary")
+        ok = st.form_submit_button("Хадгалах", type="primary", icon=":material/save:")
     if ok:
         if not name.strip():
             st.error("Нэр заавал.")
@@ -455,7 +455,7 @@ def _to_excel(sheets: dict[str, pd.DataFrame]) -> bytes:
 
 def reports_page() -> None:
     require_admin()
-    ui.page_title("📑", "Тайлан ба Excel")
+    ui.page_title("chart", "Тайлан ба Excel")
     year, month = _month_picker("rep")
     branches = db.list_branches(active_only=False)
     branch_id = _branch_filter([b for b in branches if b["active"]], "rep_branch")
@@ -467,7 +467,7 @@ def reports_page() -> None:
     reqs = db.list_requests(start=days[0], end=days[-1])
     detail, summary = build_monthly_report(emps, branches, shifts, entries, breaks, reqs, year, month)
 
-    ui.section("Нэгтгэл")
+    ui.section("Нэгтгэл", "chart")
     st.dataframe(summary, hide_index=True, width="stretch")
     with st.expander("Өдөр тутмын дэлгэрэнгүй"):
         st.dataframe(detail, hide_index=True, width="stretch")
@@ -487,10 +487,10 @@ def reports_page() -> None:
         "Яаралтай утас": e.get("emergency_contact_phone") or "", "Идэвхтэй": "Тийм" if e["active"] else "Үгүй",
     } for e in emps])
     xls = _to_excel({"Нэгтгэл": summary, "Өдөр тутам": detail, "Хүсэлт": req_df, "Ажилтнууд": profiles})
-    st.download_button("⬇️ Excel татах", xls, file_name=f"IasoTime_{year}-{month:02d}.xlsx",
+    st.download_button("Excel татах", xls, icon=":material/download:", file_name=f"IasoTime_{year}-{month:02d}.xlsx",
                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
 
-    ui.section("✏️ Цагийн бүртгэл засах")
+    ui.section("Цагийн бүртгэл засах", "edit")
     st.caption("Алдаатай ирсэн/явсан цагийг гараар засна. Цагийг `ЖЖЖЖ-СС-ӨӨ ЦЦ:ММ` хэлбэрээр.")
     emp_id = st.selectbox("Ажилтан", [None] + [e["id"] for e in emps],
                           format_func=lambda i: "— сонгох —" if i is None else emp_by[i]["full_name"], key="fix_emp")
@@ -505,7 +505,7 @@ def reports_page() -> None:
     } for e in mine], columns=["id", "Ирсэн", "Явсан", "Устгах"])
     ed = st.data_editor(df.set_index("id") if not df.empty else df, hide_index=True, width="stretch",
                         key=f"fix_{emp_id}_{year}_{month}")
-    if st.button("💾 Засвар хадгалах") and not df.empty:
+    if st.button("Засвар хадгалах", icon=":material/save:") and not df.empty:
         def parse_local(s: str) -> datetime | None:
             s = (s or "").strip()
             return datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=now_local().tzinfo) if s else None
@@ -528,13 +528,13 @@ def reports_page() -> None:
         except ValueError as ex:
             st.error(f"Алдаа: {ex}")
 
-    with st.expander("➕ Гараар бүртгэл нэмэх"):
+    with st.expander("Гараар бүртгэл нэмэх", icon=":material/add_circle:"):
         with st.form(f"add_entry_{emp_id}"):
             d = st.date_input("Огноо", value=today_local(), min_value=days[0], max_value=days[-1])
             c1, c2 = st.columns(2)
             t1 = c1.time_input("Ирсэн", value=None, step=300)
             t2 = c2.time_input("Явсан", value=None, step=300)
-            ok = st.form_submit_button("Нэмэх")
+            ok = st.form_submit_button("Нэмэх", icon=":material/add:")
         if ok:
             if not t1 or (t2 and t2 <= t1):
                 st.error("Ирсэн цаг оруулж, явсан цаг түүнээс хойш байх ёстой.")

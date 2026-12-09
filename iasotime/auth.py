@@ -40,7 +40,7 @@ def require_admin() -> dict:
 
 
 def _header() -> None:
-    ui.hero(COMPANY, f"⏱️ {APP_NAME}", "Ажлын цагийн бүртгэл · Iaso-Tech", height=200)
+    ui.hero(COMPANY, APP_NAME, "Ажлын цагийн бүртгэл · Iaso-Tech", height=200, icon="clock")
 
 
 def login_page() -> None:
@@ -48,7 +48,7 @@ def login_page() -> None:
     with st.form("login"):
         login = st.text_input("Утасны дугаар эсвэл и-мэйл", autocomplete="username")
         password = st.text_input("Нууц үг", type="password", autocomplete="current-password")
-        ok = st.form_submit_button("Нэвтрэх", type="primary", use_container_width=True)
+        ok = st.form_submit_button("Нэвтрэх", type="primary", icon=":material/login:", width="stretch")
     if ok:
         if not login or not password:
             st.error("Нэвтрэх нэр, нууц үгээ оруулна уу.")
@@ -78,7 +78,7 @@ def first_admin_page() -> None:
         login = st.text_input("Утасны дугаар эсвэл и-мэйл (нэвтрэх нэр)")
         pw = st.text_input("Нууц үг (8+ тэмдэгт)", type="password")
         pw2 = st.text_input("Нууц үг давтах", type="password")
-        ok = st.form_submit_button("Админ үүсгэх", type="primary")
+        ok = st.form_submit_button("Админ үүсгэх", type="primary", icon=":material/admin_panel_settings:")
     if ok:
         if not name or not login or len(pw) < 8 or pw != pw2:
             st.error("Бүх талбарыг бөглөж, 8+ тэмдэгттэй ижил нууц үг оруулна уу.")

@@ -158,7 +158,7 @@ h1, h2, h3, h4 {{ font-family: 'Unbounded', 'Manrope', sans-serif !important; le
   background:#fff; border-radius:14px; border:1px solid rgba(15,118,110,.12);
   animation: fadeUp .5s both; transition: transform .2s ease; }}
 .it-shift:hover {{ transform: translateX(4px); }}
-.it-day {{ width:46px; text-align:center; font-weight:800; color: var(--teal); line-height:1.05; }}
+.it-day {{ width:46px; display:flex; flex-direction:column; align-items:center; text-align:center; font-weight:800; color: var(--teal); line-height:1.05; }}
 .it-day small {{ display:block; font-weight:600; color:#64748b; font-size:.72rem; }}
 
 /* Readable even if the browser/OS is in dark mode: keep main-area text dark and inputs light */
@@ -230,12 +230,50 @@ button[data-variant="segmented_control"][data-selected="true"] * {{ color: var(-
 """
 
 
+# ----------------------------------------------------------------------- icons
+# Line icons (Lucide, MIT licence) drawn as inline SVG so they work everywhere:
+# in the main page, inside the hero/stat-card iframes, and offline.
+ICONS = {
+    "clock": '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    "timer": '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+    "pin": '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+    "calendar": '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
+             '<path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "user": '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    "user-x": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5M22 8l-5 5"/>',
+    "check": '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    "alarm": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',
+    "inbox": '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    "activity": '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    "file": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+            '<path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>',
+    "chart": '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+    "bell": '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    "login": '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/>'
+             '<line x1="15" x2="3" y1="12" y2="12"/>',
+    "history": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+    "coffee": '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>'
+              '<path d="M6 2v2M10 2v2M14 2v2"/>',
+    "edit": '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    "cross": '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+}
+
+
+def svg(name: str, size: int = 20, color: str = "currentColor", stroke: float = 2) -> str:
+    """Inline SVG icon by name (see ICONS)."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 24 24" '
+            f'fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round" '
+            f'style="flex:none;vertical-align:middle">{ICONS[name]}</svg>')
+
+
 def inject_css() -> None:
     st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 
 
-def section(title: str) -> None:
-    st.markdown(f"<div class='it-section'>{html.escape(title)}</div>", unsafe_allow_html=True)
+def section(title: str, icon: str | None = None) -> None:
+    ic = f"<span style='color:{TEAL};display:inline-flex'>{svg(icon, 20)}</span>" if icon else ""
+    st.markdown(f"<div class='it-section'>{ic}{html.escape(title)}</div>", unsafe_allow_html=True)
 
 
 STATUS_COLORS = {
@@ -328,17 +366,23 @@ _HERO_TEMPLATE = """
 """
 
 
-def hero(kicker: str, title: str, sub: str = "", chips: list[tuple[str, str]] | None = None, height: int = 205) -> None:
+def hero(kicker: str, title: str, sub: str = "", chips: list[tuple] | None = None, height: int = 205,
+         icon: str | None = None) -> None:
     """Animated gradient banner with a live Ulaanbaatar clock.
 
-    chips: list of (text, color) shown as glassy badges with a pulsing dot.
+    chips: list of (text, color) or (text, color, icon_name) shown as glassy badges.
     """
-    chip_html = "".join(
-        f"<span class='chip' style='--c:{c}'><span class='dot'></span>{html.escape(t)}</span>"
-        for t, c in (chips or [])
-    )
+    parts = []
+    for chip in chips or []:
+        t, c = chip[0], chip[1]
+        lead = svg(chip[2], 15, "#fff") if len(chip) > 2 and chip[2] else "<span class='dot'></span>"
+        parts.append(f"<span class='chip' style='--c:{c}'>{lead}{html.escape(t)}</span>")
+    chip_html = "".join(parts)
+    title_html = html.escape(title)
+    if icon:
+        title_html = f"<span style='display:inline-flex;gap:10px;align-items:center'>{svg(icon, 24, '#fff', 2.4)}{title_html}</span>"
     doc = (_HERO_TEMPLATE.replace("__KICKER__", html.escape(kicker))
-           .replace("__TITLE__", html.escape(title))
+           .replace("__TITLE__", title_html)
            .replace("__SUB__", html.escape(sub))
            .replace("__CHIPS__", chip_html))
     components.html(doc, height=height)
@@ -360,7 +404,8 @@ _STATS_TEMPLATE = """
   .card::after { content: ""; position: absolute; width: 90px; height: 90px; right: -30px; top: -30px;
                  border-radius: 50%; background: var(--c); opacity: .08; }
   @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.95); } to { opacity: 1; transform: none; } }
-  .icon { font-size: 1.3rem; }
+  .icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+          background: color-mix(in srgb, var(--c) 12%, white); }
   .num { font-family: Unbounded, sans-serif; font-size: 2rem; font-weight: 700; color: #0f172a; margin-top: 6px;
          font-variant-numeric: tabular-nums; }
   .label { color: #64748b; font-weight: 700; font-size: .85rem; margin-top: 2px; }
@@ -392,14 +437,14 @@ _STATS_TEMPLATE = """
 """
 
 
-def stat_cards(items: list[dict], height: int = 140) -> None:
+def stat_cards(items: list[dict], height: int = 158) -> None:
     """items: [{'icon','label','value','color'}] — animated count-up cards."""
-    safe = [{"icon": html.escape(str(i["icon"])), "label": str(i["label"]),
+    safe = [{"icon": svg(i["icon"], 22, i.get("color", TEAL), 2.2), "label": str(i["label"]),
              "value": int(i["value"]), "color": i.get("color", TEAL)} for i in items]
     components.html(_STATS_TEMPLATE.replace("__DATA__", json.dumps(safe, ensure_ascii=False)), height=height)
 
 
-def celebrate(kind: str) -> None:
+def celebrate(kind: str | tuple[str, str]) -> None:
     """Queue a celebration for the next rerun (after st.rerun())."""
     st.session_state["_celebrate"] = kind
 
@@ -408,21 +453,24 @@ def run_celebration() -> None:
     kind = st.session_state.pop("_celebrate", None)
     if kind == "in":
         st.balloons()
-        st.toast("Ирсэн цаг бүртгэгдлээ! Сайхан ажиллаарай 💚", icon="✅")
+        st.toast("Ирсэн цаг бүртгэгдлээ. Сайхан ажиллаарай!", icon=":material/login:")
     elif kind == "out":
-        st.toast("Явсан цаг бүртгэгдлээ. Баярлалаа, сайхан амраарай 🌙", icon="👋")
+        st.toast("Явсан цаг бүртгэгдлээ. Баярлалаа, сайхан амраарай!", icon=":material/logout:")
+    elif isinstance(kind, tuple):
+        st.toast(kind[0], icon=kind[1])
     elif kind:
-        st.toast(kind, icon="✨")
+        st.toast(kind, icon=":material/check_circle:")
 
 
 def page_title(icon: str, title: str, caption: str = "") -> None:
+    """icon is a name from ICONS."""
     """Gradient page heading used on every inner page."""
     cap = f"<div style='color:#64748b;font-weight:600;margin-top:2px'>{html.escape(caption)}</div>" if caption else ""
     st.markdown(
         f"""<div style="animation:fadeUp .5s both;margin:4px 0 14px">
         <div style="display:flex;align-items:center;gap:12px">
           <div style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;
-               background:linear-gradient(135deg,{TEAL},{TEAL_2});box-shadow:0 10px 22px -10px {TEAL}">{icon}</div>
+               background:linear-gradient(135deg,{TEAL},{TEAL_2});box-shadow:0 10px 22px -10px {TEAL}">{svg(icon, 22, "#fff", 2.2)}</div>
           <div style="font-family:Unbounded,sans-serif;font-weight:700;font-size:1.45rem;line-height:1.15;
                background:linear-gradient(90deg,{INK},{TEAL});-webkit-background-clip:text;background-clip:text;
                color:transparent">{html.escape(title)}</div>
